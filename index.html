@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marmara Ağaçları - Ağaç Bilgi Sistemi</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --primary: #0f3d2c;
+            --secondary: #1a5d3f;
+            --accent: #7ed957;
+            --accent-bright: #a3ff6d;
+            --light: #ffffff;
+            --dark: #060d0a;
+            --glass: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --text-primary: #ffffff;
+            --text-secondary: rgba(255, 255, 255, 0.7);
+            --text-muted: rgba(255, 255, 255, 0.5);
+            --shadow: rgba(0, 0, 0, 0.3);
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+            background: radial-gradient(ellipse at top, #1a5d3f 0%, #0f3d2c 50%, #060d0a 100%);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+        
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(126, 217, 87, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(26, 93, 63, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 40% 20%, rgba(163, 255, 109, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            position: relative;
+            z-index: 1;
+        }
+        
+        header {
+            text-align: center;
+            padding: 60px 30px;
+            background: linear-gradient(135deg, rgba(26, 93, 63, 0.4) 0%, rgba(15, 61, 44, 0.4) 100%);
+            border-radius: 28px;
+            margin-bottom: 40px;
+            backdrop-filter: blur(40px);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 20px 50px var(--shadow);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(126, 217, 87, 0.1) 0%, transparent 70%);
+            animation: rotate 20s linear infinite;
+        }
+        
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        
+        header > * {
+            position: relative;
+            z-index: 1;
+        }
+        
+        h1 {
+            font-size: clamp(2rem, 8vw, 4rem);
+            font-weight: 800;
+            margin-bottom: 16px;
+            background: linear-gradient(135deg, var(--accent-bright) 0%, var(--accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -1px;
+        }
+        
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: clamp(1rem, 3vw, 1.4rem);
+            max-width: 700px;
+            margin: 0 auto 24px;
+            line-height: 1.7;
+            font-weight: 400;
+        }
+        
+        .qr-icon {
+            font-size: clamp(2rem, 6vw, 3rem);
+            color: var(--accent);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: clamp(60px, 15vw, 80px);
+            height: clamp(60px, 15vw, 80px);
+            background: rgba(126, 217, 87, 0.1);
+            border-radius: 16px;
+            border: 1px solid rgba(126, 217, 87, 0.2);
+        }
+        
+        .qr-icon:hover {
+            transform: scale(1.1) rotate(5deg);
+            box-shadow: 0 0 30px rgba(126, 217, 87, 0.4);
+        }
+        
+        .qr-icon.spinning {
+            animation: spin 1s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg) scale(1); }
+            50% { transform: rotate(180deg) scale(1.2); }
+            100% { transform: rotate(360deg) scale(1); }
+        }
+        
+        .card {
+            background: var(--glass);
+            border-radius: 24px;
+            padding: clamp(24px, 5vw, 50px);
+            margin-bottom: 32px;
+            backdrop-filter: blur(40px);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 20px 60px var(--shadow);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4);
+            border-color: rgba(126, 217, 87, 0.2);
+        }
+        
+        .tree-info-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 32px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        
+        .tree-title {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex: 1;
+            min-width: 0;
+        }
+        
+        .tree-title-icon {
+            font-size: clamp(2rem, 6vw, 3.5rem);
+            color: var(--accent);
+            background: rgba(0, 255, 136, 0.1);
+            width: clamp(50px, 12vw, 80px);
+            height: clamp(50px, 12vw, 80px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 16px;
+            border: 1px solid rgba(0, 255, 136, 0.2);
+            flex-shrink: 0;
+        }
+        
+        .tree-title-content {
+            flex: 1;
+            min-width: 0;
+        }
+        
+        .tree-title-text {
+            font-size: clamp(1.5rem, 5vw, 2.8rem);
+            font-weight: 800;
+            color: var(--accent-bright);
+            letter-spacing: -0.5px;
+            word-wrap: break-word;
+        }
+        
+        .tree-subtitle {
+            color: var(--text-muted);
+            font-size: clamp(0.9rem, 3vw, 1.2rem);
+            font-style: italic;
+            margin-top: 4px;
+        }
+        
+        .tree-id {
+            background: linear-gradient(135deg, var(--accent) 0%, #5fb843 100%);
+            color: var(--dark);
+            padding: 10px 20px;
+            border-radius: 12px;
+            font-size: clamp(0.9rem, 3vw, 1.1rem);
+            font-weight: 700;
+            box-shadow: 0 8px 20px rgba(126, 217, 87, 0.3);
+            white-space: nowrap;
+        }
+        
+        .tree-display {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 32px;
+            margin-bottom: 40px;
+        }
+        
+        .tree-image {
+            border-radius: 20px;
+            overflow: hidden;
+            height: clamp(300px, 60vw, 500px);
+            position: relative;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--glass-border);
+        }
+        
+        .tree-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .tree-image:hover img {
+            transform: scale(1.05);
+        }
+        
+        .tree-image::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 40%;
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.6), transparent);
+            pointer-events: none;
+        }
+        
+        .tree-details {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .detail-item {
+            padding: 16px 20px;
+            background: linear-gradient(135deg, rgba(26, 93, 63, 0.3) 0%, rgba(15, 61, 44, 0.2) 100%);
+            border-radius: 16px;
+            border: 1px solid var(--glass-border);
+            transition: all 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .detail-item:hover {
+            background: linear-gradient(135deg, rgba(26, 93, 63, 0.4) 0%, rgba(15, 61, 44, 0.3) 100%);
+            transform: translateX(4px);
+            border-color: rgba(126, 217, 87, 0.3);
+        }
+        
+        .detail-label {
+            font-weight: 700;
+            color: var(--accent);
+            font-size: clamp(0.95rem, 3vw, 1.05rem);
+            letter-spacing: 0.3px;
+        }
+        
+        .detail-value {
+            color: var(--text-secondary);
+            font-size: clamp(0.95rem, 3vw, 1.05rem);
+            line-height: 1.6;
+        }
+        
+        .scientific-name {
+            font-style: italic;
+            color: var(--accent-bright);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .wiki-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--accent);
+            text-decoration: none;
+            padding: 6px 12px;
+            background: rgba(0, 255, 136, 0.1);
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            border: 1px solid rgba(0, 255, 136, 0.2);
+        }
+        
+        .wiki-link:hover {
+            background: rgba(0, 255, 136, 0.2);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 255, 136, 0.3);
+        }
+        
+        h2 {
+            color: var(--accent-bright);
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            font-size: clamp(1.8rem, 5vw, 2.5rem);
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        
+        h2 i {
+            font-size: clamp(4rem, 10vw, 4rem);
+            background: rgba(126, 217, 87, 0.1);
+            width: clamp(50px, 12vw, 70px);
+            height: clamp(50px, 12vw, 70px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 14px;
+            flex-shrink: 0;
+        }
+        
+        h3 {
+            color: var(--accent-bright);
+            font-size: clamp(1.5rem, 4vw, 2rem);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 700;
+        }
+        
+        .tree-selector {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-top: 24px;
+        }
+        
+        .tree-btn {
+            background: linear-gradient(135deg, rgba(26, 93, 63, 0.3) 0%, rgba(15, 61, 44, 0.2) 100%);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            color: var(--text-primary);
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 700;
+            font-size: clamp(1rem, 3vw, 1.15rem);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .tree-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(126, 217, 87, 0.2), transparent);
+            transition: left 0.6s ease;
+        }
+        
+        .tree-btn:hover::before {
+            left: 100%;
+        }
+        
+        .tree-btn:hover {
+            background: linear-gradient(135deg, rgba(126, 217, 87, 0.2) 0%, rgba(95, 184, 67, 0.2) 100%);
+            transform: translateY(-4px);
+            box-shadow: 0 12px 30px rgba(126, 217, 87, 0.3);
+            border-color: var(--accent);
+        }
+        
+        .tree-btn i {
+            font-size: clamp(1.5rem, 4vw, 2rem);
+            color: var(--accent);
+            flex-shrink: 0;
+        }
+        
+        .map-container {
+            height: clamp(300px, 60vw, 500px);
+            border-radius: 20px;
+            margin-top: 24px;
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 20px 50px var(--shadow);
+            overflow: hidden;
+        }
+        
+        #tree-map {
+            width: 100%;
+            height: 100%;
+        }
+        
+        footer {
+            text-align: center;
+            padding: 32px 20px;
+            margin-top: 48px;
+            color: var(--text-muted);
+            border-top: 1px solid var(--glass-border);
+            font-size: clamp(0.9rem, 3vw, 1.1rem);
+        }
+        
+        .leaflet-container {
+            background: #0f3d2c;
+        }
+        
+        .leaflet-popup-content-wrapper {
+            background: linear-gradient(135deg, rgba(26, 93, 63, 0.95) 0%, rgba(15, 61, 44, 0.95) 100%);
+            color: white;
+            border-radius: 16px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(126, 217, 87, 0.3);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+        
+        .leaflet-popup-tip {
+            background: rgba(26, 93, 63, 0.95);
+        }
+        
+        .easter-egg-message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, rgba(26, 93, 63, 0.98) 0%, rgba(15, 61, 44, 0.98) 100%);
+            color: var(--accent-bright);
+            padding: 32px 48px;
+            border-radius: 20px;
+            font-size: clamp(1.5rem, 5vw, 2rem);
+            font-weight: 800;
+            z-index: 10000;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(20px);
+            border: 2px solid var(--accent);
+            animation: easterEggPop 3s ease;
+            display: none;
+            text-align: center;
+            max-width: 90%;
+        }
+        
+        @keyframes easterEggPop {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+            10% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+            20% { transform: translate(-50%, -50%) scale(1); }
+            80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+        }
+        
+        .intro-text {
+            font-size: clamp(1rem, 3vw, 1.2rem);
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            line-height: 1.8;
+        }
+        
+        .popup-btn {
+            margin-top: 12px;
+            padding: 10px 20px;
+            background: linear-gradient(135deg, var(--accent) 0%, #5fb843 100%);
+            color: var(--dark);
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: clamp(0.9rem, 3vw, 1rem);
+            transition: all 0.3s ease;
+        }
+        
+        .popup-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(126, 217, 87, 0.4);
+        }
+        
+        .share-buttons {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 24px;
+        }
+        
+        .share-btn {
+            padding: 12px 20px;
+            background: linear-gradient(135deg, rgba(26, 93, 63, 0.3) 0%, rgba(15, 61, 44, 0.2) 100%);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+        
+        .share-btn:hover {
+            background: linear-gradient(135deg, rgba(126, 217, 87, 0.2) 0%, rgba(95, 184, 67, 0.2) 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(126, 217, 87, 0.3);
+        }
+        
+        .notification {
+            position: fixed;
+            bottom: 32px;
+            right: 32px;
+            background: linear-gradient(135deg, var(--accent) 0%, #5fb843 100%);
+            color: var(--dark);
+            padding: 16px 24px;
+            border-radius: 12px;
+            font-weight: 700;
+            box-shadow: 0 8px 24px rgba(126, 217, 87, 0.4);
+            z-index: 9999;
+            animation: slideInRight 0.4s ease;
+            display: none;
+        }
+        
+        @keyframes slideInRight {
+            from { transform: translateX(400px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @media (min-width: 768px) {
+            .tree-display {
+                grid-template-columns: 1fr 1.3fr;
+            }
+            
+            .detail-item {
+                flex-direction: row;
+                align-items: start;
+            }
+            
+            .detail-label {
+                min-width: 160px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 24px 16px;
+            }
+            
+            header {
+                padding: 60px 20px;
+                margin-bottom: 32px;
+            }
+            
+            .card {
+                margin-bottom: 24px;
+            }
+            
+            .tree-info-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .notification {
+                bottom: 16px;
+                right: 16px;
+                left: 16px;
+                font-size: 0.9rem;
+            }
+        }
+        
+        .fade-in {
+            animation: fadeInUp 0.8s ease;
+        }
+        
+        @keyframes fadeInUp {
+            from { 
+                opacity: 0; 
+                transform: translateY(40px); 
+            }
+            to { 
+                opacity: 1; 
+                transform: translateY(0); 
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🌳 Marmara Ağaçları</h1>
+            <p class="subtitle">Ağacın türünü, yaşını ve ekolojik önemini öğrenmek için QR kodunu tarayın veya aşağıdaki listeden seçin.</p>
+            <div class="qr-icon" id="qr-easter-egg">
+                <i class="fas fa-qrcode"></i>
+            </div>
+        </header>
+        
+        <div class="card">
+            <div class="tree-info-header">
+                <div class="tree-title">
+                    <div class="tree-title-icon">
+                        <i class="fas fa-tree"></i>
+                    </div>
+                    <div class="tree-title-content">
+                        <div class="tree-title-text" id="current-tree-name">Ağaçları Keşfedin</div>
+                        <div class="tree-subtitle" id="current-tree-subtitle">Aşağıdaki listeden bir ağaç seçin</div>
+                    </div>
+                </div>
+                <span id="current-tree-id" class="tree-id" style="display: none;">ID: <span id="tree-id-value"></span></span>
+            </div>
+            
+            <div id="tree-content">
+                <div id="tree-info" class="fade-in">
+                    <div class="tree-display">
+                        <div class="tree-image" id="tree-image-container">
+                            <img src="placeholder.jpg" id="tree-image" alt="Ağaç görseli">
+                        </div>
+                        <div class="tree-details">
+                            <div class="detail-item">
+                                <span class="detail-label">Bilimsel Adı</span>
+                                <span class="detail-value scientific-name">
+                                    <span id="scientific-name">-</span>
+                                    <a href="#" id="wiki-link" class="wiki-link" target="_blank" rel="noopener noreferrer">
+                                        <i class="fab fa-wikipedia-w"></i> Wikipedia
+                                    </a>
+                                </span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Yaygın Adı</span>
+                                <span class="detail-value" id="common-name">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Yaşı</span>
+                                <span class="detail-value" id="age">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Yüksekliği</span>
+                                <span class="detail-value" id="height">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Çapı</span>
+                                <span class="detail-value" id="diameter">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Kampüsteki Konum</span>
+                                <span class="detail-value" id="location">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Ekolojik Önemi</span>
+                                <span class="detail-value" id="ecology">-</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Tarihsel Önemi</span>
+                                <span class="detail-value" id="history">-</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="share-buttons">
+                        <button class="share-btn" id="share-btn">
+                            <i class="fas fa-share-alt"></i> Paylaş
+                        </button>
+                        <button class="share-btn" id="copy-link-btn">
+                            <i class="fas fa-link"></i> Linki Kopyala
+                        </button>
+                    </div>
+                    
+                    <h3><i class="fas fa-map-marker-alt"></i> Kampüs Konumu</h3>
+                    <div class="map-container">
+                        <div id="tree-map"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2 style="display: flex; align-items: center; gap: 12px;">
+                <div style="display: flex; align-items: center; justify-content: center; font-size: 1.5rem; width: 80px; height: 80px;">
+                    <i class="fas fa-seedling"></i>
+                </div>
+                Tüm Ağaçları Keşfedin
+            </h2>
+            <p class="intro-text">Marmara Eğitim Köyü kampüsümüzdeki her ağaç, kendi özel hikayesini ve ekolojik önemini taşıyor. Detayları öğrenmek için bir ağaç seçin.</p>
+            
+            <div class="tree-selector">
+                <button class="tree-btn" data-tree="ihlamur">
+                    <i class="fas fa-tree"></i> Ihlamur Ağacı
+                </button>
+                <button class="tree-btn" data-tree="karacam">
+                    <i class="fas fa-tree"></i> Karaçam
+                </button>
+                <button class="tree-btn" data-tree="lubnan-sediri">
+                    <i class="fas fa-tree"></i> Lübnan Sediri
+                </button>
+                <button class="tree-btn" data-tree="leylandi">
+                    <i class="fas fa-tree"></i> Leylandi
+                </button>
+                <button class="tree-btn" data-tree="mazi">
+                    <i class="fas fa-tree"></i> Mazı
+                </button>
+                <button class="tree-btn" data-tree="akasya">
+                    <i class="fas fa-tree"></i> Akasya
+                </button>
+                <button class="tree-btn" data-tree="ayva">
+                    <i class="fas fa-tree"></i> Ayva Ağacı
+                </button>
+                <button class="tree-btn" data-tree="cinar">
+                    <i class="fas fa-tree"></i> Çınar Ağacı
+                </button>
+                <button class="tree-btn" data-tree="kirmizi-berberis">
+                    <i class="fas fa-seedling"></i> Kırmızı Berberis
+                </button>
+                <button class="tree-btn" data-tree="defne">
+                    <i class="fas fa-leaf"></i> Defne Ağacı
+                </button>
+                <button class="tree-btn" data-tree="mese">
+                    <i class="fas fa-tree"></i> Meşe
+                </button>
+                <button class="tree-btn" data-tree="kizilcam">
+                    <i class="fas fa-tree"></i> Kızılçam
+                </button>
+                <button class="tree-btn" data-tree="yabanci-akasya">
+                    <i class="fas fa-tree"></i> Yabancı Akasya
+                </button>
+                <button class="tree-btn" data-tree="persian-silk">
+                    <i class="fas fa-spa"></i> İpek Ağacı
+                </button>
+                <button class="tree-btn" data-tree="dogu-cinari">
+                    <i class="fas fa-tree"></i> Doğu Çınarı
+                </button>
+                <button class="tree-btn" data-tree="kiraz-defnesi">
+                    <i class="fas fa-seedling"></i> Kiraz Defnesi
+                </button>
+                <button class="tree-btn" data-tree="cin-mazisi">
+                    <i class="fas fa-tree"></i> Çin Mazısı
+                </button>
+                <button class="tree-btn" data-tree="tuylü-kartopu">
+                    <i class="fas fa-flower"></i> Tüylü Kartopu
+                </button>
+            </div>
+        </div>
+        
+        <footer>
+            <p>🌿 Marmara Ağaçları Projesi © 2025 | Biyoloji Sınıfı</p>
+            <p style="margin-top: 10px; font-size: 0.95rem;">Marmara Eğitim Köyü, Büyükbakkalköy Mah. Büyükbakkalköy Yolu Sk. No:39, 34857 Maltepe / İSTANBUL</p>
+        </footer>
+    </div>
+
+    <div class="easter-egg-message" id="easter-egg-message">
+        🌟 Doğa Keşfedilmeyi Bekliyor! 🌟
+    </div>
+
+    <div class="notification" id="notification"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const trees = {
+            ihlamur: {
+                id: "T001",
+                commonName: "Ihlamur Ağacı",
+                scientificName: "Tilia cordata / Tilia platyphyllos",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Ihlamur",
+                age: "Yaklaşık 10-15 yıl",
+                height: "4-6 metre",
+                diameter: "20-30 cm",
+                location: "Ana meydana yakın",
+                ecology: "Arılar için çok önemli bir nektar kaynağıdır. Hava kirliliğine dayanıklı olup kentlerde hava temizleyici olarak kullanılır.",
+                history: "Çiçekleri ve yaprakları tıbbi çay olarak kullanılır. Huzur, dinginlik ve şifanın sembolüdür.",
+                mapLocation: "Ana Meydan",
+                image: "ihlamur.jpg",
+                coordinates: [40.9250, 29.1660]
+            },
+            karacam: {
+                id: "T002",
+                commonName: "Karaçam",
+                scientificName: "Pinus nigra subsp. pallasiana",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Karaçam",
+                age: "Yaklaşık 15-25 yıl",
+                height: "8-12 metre",
+                diameter: "30-40 cm",
+                location: "Kampüsün kuzey bölümü",
+                ecology: "Kurak ve kireçli topraklarda yetişebilir, erozyon kontrolü ve orman rejenerasyonunda önemlidir.",
+                history: "Odunu dayanıklıdır; yapı, mobilya ve gemi sanayisinde kullanılmıştır. Cumhuriyet dönemi ağaçlandırmalarında öncü türdür.",
+                mapLocation: "Kuzey Bölge",
+                image: "karacam.jpg",
+                coordinates: [40.9255, 29.1670]
+            },
+            "lubnan-sediri": {
+                id: "T003",
+                commonName: "Lübnan Sediri",
+                scientificName: "Cedrus libani",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Lübnan_sediri",
+                age: "Yaklaşık 10-15 yıl",
+                height: "5-7 metre",
+                diameter: "15-25 cm",
+                location: "Merkezi avlu",
+                ecology: "Uzun ömürlü, derin köklü ve kuraklığa dayanıklı bir türdür. Biyoçeşitliliği destekler ve erozyonu önler.",
+                history: "Antik çağlardan beri kutsal sayılmıştır. Tapınak, gemi ve saray yapımında kullanılmış, Lübnan bayrağında yer alır.",
+                mapLocation: "Merkezi Avlu",
+                image: "lubnan-sediri.jpg",
+                coordinates: [40.9247, 29.1667]
+            },
+            leylandi: {
+                id: "T004",
+                commonName: "Leylandi",
+                scientificName: "Cupressocyparis leylandii",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Leylandi",
+                age: "Ortalama 20-40 yıl",
+                height: "8-15 metre",
+                diameter: "25-40 cm",
+                location: "Bahçe çevresinde çit olarak",
+                ecology: "Hava kirliliğini azaltır, rüzgar kırıcı görevi görür, kuşlara barınma sağlar.",
+                history: "Peyzaj düzenlemelerinde sıklıkla kullanılır, dayanıklılığı ve hızlı büyümesiyle bilinir.",
+                mapLocation: "Bahçe Çevresi",
+                image: "leylandi.jpg",
+                coordinates: [40.9245, 29.1665]
+            },
+            mazi: {
+                id: "T005",
+                commonName: "Mazı",
+                scientificName: "Thuja occidentalis",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Mazı",
+                age: "50-150 yıl arası",
+                height: "10-20 metre",
+                diameter: "30-50 cm",
+                location: "Ana girişin sol tarafı",
+                ecology: "Hava temizleme kapasitesi yüksektir, kuşlar için yaşam alanı oluşturur.",
+                history: "Antik dönemlerden beri mezarlıklarda ve kutsal alanlarda dikilmiştir; kalıcılığı sembolize eder.",
+                mapLocation: "Ana Giriş - Sol",
+                image: "mazi.jpg",
+                coordinates: [40.9252, 29.1668]
+            },
+            akasya: {
+                id: "T006",
+                commonName: "Akasya",
+                scientificName: "Robinia pseudoacacia",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Yalancı_akasya",
+                age: "Yaklaşık 30-100 yıl",
+                height: "15-25 metre",
+                diameter: "40-60 cm",
+                location: "Yol kenarı, güney taraf",
+                ecology: "Toprağı azotla zenginleştirir, erozyonu önler, arılar için nektar kaynağıdır.",
+                history: "Dikenli yapısı nedeniyle koruyucu sembolü olarak görülmüştür, nehir peyzajında gölge ağacı olarak tercih edilir.",
+                mapLocation: "Güney Yol Kenarı",
+                image: "akasya.jpg",
+                coordinates: [40.9240, 29.1665]
+            },
+            ayva: {
+                id: "T007",
+                commonName: "Ayva Ağacı",
+                scientificName: "Cydonia oblonga",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Ayva",
+                age: "Yaklaşık 15-30 yıl",
+                height: "4-8 metre",
+                diameter: "15-30 cm",
+                location: "Bahçe alanında",
+                ecology: "Oval yapraklar, meyve veren, dalların bir kısmı kuru olabilir. Bahçelerde sık görülür.",
+                history: "Meyvesi sonbaharda olgunlaşır, tıbbi ve mutfakta kullanılır.",
+                mapLocation: "Bahçe Alanı",
+                image: "ayva.jpg",
+                coordinates: [40.9248, 29.1663]
+            },
+            cinar: {
+                id: "T008",
+                commonName: "Çınar Ağacı",
+                scientificName: "Platanus orientalis",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Doğu_çınarı",
+                age: "Yaklaşık 50-150 yıl",
+                height: "20-35 metre",
+                diameter: "80-150 cm",
+                location: "Park ve kampüs merkezi",
+                ecology: "Geniş, elsi yapraklar, soyulan kabuk. Park ve kampüslerde sık dikilen uzun ömürlü bir ağaç.",
+                history: "Gölge vermesiyle bilinir, hava kirliliğini azaltır, su kenarlarında toprağı korur ve erozyonu önler.",
+                mapLocation: "Park Merkezi",
+                image: "cinar.jpg",
+                coordinates: [40.9246, 29.1669]
+            },
+            "kirmizi-berberis": {
+                id: "T009",
+                commonName: "Kırmızı Berberis",
+                scientificName: "Berberis thunbergii 'Atropurpurea'",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Berberis",
+                age: "Yaklaşık 5-15 yıl",
+                height: "1-2 metre",
+                diameter: "5-10 cm",
+                location: "Bahçe ve park alanlarında",
+                ecology: "Küçük, oval ve mor-kırmızı yapraklar. Kuşlar meyvelerini yiyerek tohum yayılımına yardımcı olur.",
+                history: "Bahçe ve park düzenlemelerinde süs çalısı olarak kullanılır. Dikenli yapısı koruyucudur.",
+                mapLocation: "Park Alanları",
+                image: "kirmizi-berberis.jpg",
+                coordinates: [40.9244, 29.1664]
+            },
+            defne: {
+                id: "T010",
+                commonName: "Defne Ağacı",
+                scientificName: "Laurus nobilis",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Defne",
+                age: "Yaklaşık 20-50 yıl",
+                height: "4-8 metre",
+                diameter: "15-30 cm",
+                location: "Bahçe ve yol kenarları",
+                ecology: "Elips veya mızrak biçimli yapraklar, parlak ve koyu yeşil. Polinatör türleri için erken baharda polen kaynağıdır.",
+                history: "Defne yaprağı baharat olarak kullanılır. Antiseptik, sindirimi kolaylaştırıcı etkileriyle bilinir.",
+                mapLocation: "Yol Kenarları",
+                image: "defne.jpg",
+                coordinates: [40.9249, 29.1666]
+            },
+            mese: {
+                id: "T011",
+                commonName: "Meşe",
+                scientificName: "Quercus sp.",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Meşe",
+                age: "100-500 yıl",
+                height: "10-25 metre",
+                diameter: "50-150 cm",
+                location: "Orman alanı",
+                ecology: "Loplu, sert yapraklar. Palamutları birçok hayvan için besindir. Biyolojik çeşitliliği destekler.",
+                history: "Odunu çok dayanıklıdır; mobilya, parke ve gemi yapımında kullanılır. Orman ekosistemlerinin temel türüdür.",
+                mapLocation: "Orman Alanı",
+                image: "mese.jpg",
+                coordinates: [40.9242, 29.1672]
+            },
+            kizilcam: {
+                id: "T012",
+                commonName: "Kızılçam",
+                scientificName: "Pinus brutia",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Kızılçam",
+                age: "Yaklaşık 30-80 yıl",
+                height: "15-25 metre",
+                diameter: "40-70 cm",
+                location: "Kuzey orman alanı",
+                ecology: "İğne yapraklar (2'li demet). Toprağı erozyondan korur. Orman yangınlarına dayanıklıdır.",
+                history: "Odunu inşaat, mobilya ve reçine üretiminde kullanılır. Türkiye, Kızılçam ormanlarının en geniş yayılım alanına sahiptir.",
+                mapLocation: "Kuzey Orman",
+                image: "kizilcam.jpg",
+                coordinates: [40.9258, 29.1675]
+            },
+            "yabanci-akasya": {
+                id: "T013",
+                commonName: "Yabancı Akasya",
+                scientificName: "Robinia pseudoacacia",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Yalancı_akasya",
+                age: "Yaklaşık 20-60 yıl",
+                height: "12-20 metre",
+                diameter: "30-50 cm",
+                location: "Yol kenarları ve park alanları",
+                ecology: "Hızlı büyüyen, dikenli dallara sahip. Toprağa azot kazandırarak verimliliği artırır ve erozyonu önlemeye yardımcı olur.",
+                history: "Bal akasyası olarak bilinir, hoş kokulu beyaz çiçekleriyle arılar için önemli bir nektar kaynağıdır.",
+                mapLocation: "Yol Kenarları",
+                image: "yabanci-akasya.jpg",
+                coordinates: [40.9243, 29.1661]
+            },
+            "persian-silk": {
+                id: "T014",
+                commonName: "İpek Ağacı",
+                scientificName: "Albizia julibrissin",
+                wikiUrl: "https://tr.wikipedia.org/wiki/İpek_ağacı",
+                age: "Yaklaşık 15-40 yıl",
+                height: "8-15 metre",
+                diameter: "25-40 cm",
+                location: "Park ve bahçe alanları",
+                ecology: "Yayvan taçlı, zarif görünümlü. Arılar ve kelebekler için önemli bir nektar kaynağıdır, toprağı azotla zenginleştirir.",
+                history: "Pembe, ipeksi tüyleri andıran çiçekleriyle tanınır. Süs ağacı olarak sıkça yetiştirilir.",
+                mapLocation: "Bahçe Alanları",
+                image: "persian-silk.jpg",
+                coordinates: [40.9251, 29.1662]
+            },
+            "dogu-cinari": {
+                id: "T015",
+                commonName: "Doğu Çınarı",
+                scientificName: "Platanus orientalis",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Doğu_çınarı",
+                age: "Yaklaşık 80-200 yıl",
+                height: "25-40 metre",
+                diameter: "100-200 cm",
+                location: "Ana meydan ve park alanları",
+                ecology: "Gövdesi kalın, kabuğu parçalı ve yer yer dökülür. Hava kirliliğini azaltır, su kenarlarında toprağı korur ve erozyonu önler.",
+                history: "Geniş tepeli, uzun ömürlü bir ağaçtır. Park ve yol ağaçlandırmalarında sıkça kullanılır, gölge vermesiyle bilinir.",
+                mapLocation: "Ana Meydan",
+                image: "dogu-cinari.jpg",
+                coordinates: [40.9253, 29.1671]
+            },
+            "kiraz-defnesi": {
+                id: "T016",
+                commonName: "Kiraz Defnesi Ağacı",
+                scientificName: "Prunus laurocerasus",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Karayemiş",
+                age: "Yaklaşık 10-30 yıl",
+                height: "3-6 metre",
+                diameter: "10-20 cm",
+                location: "Bahçe alanları",
+                ecology: "Kalın ve parlak koyu yeşil yapraklar. Kışın dökülmez, yoğun ve sık dallanır. Kuşlar için barınak sağlar.",
+                history: "Çit bitkisi olarak kullanılır, dayanıklı ve dekoratif bir türdür.",
+                mapLocation: "Bahçe Alanları",
+                image: "kiraz-defnesi.jpg",
+                coordinates: [40.9241, 29.1668]
+            },
+            "cin-mazisi": {
+                id: "T017",
+                commonName: "Çin Mazısı",
+                scientificName: "Platycladus orientalis",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Çin_mazısı",
+                age: "Yaklaşık 15-50 yıl",
+                height: "5-10 metre",
+                diameter: "15-30 cm",
+                location: "Bahçe ve çit alanları",
+                ecology: "Yelpaze biçimli ve dikeydir. Bahçe bitkisi olarak sık kullanılır, kuraklığa toleranslıdır.",
+                history: "Süs bitkisi olarak yaygın, her dem yeşil kalır.",
+                mapLocation: "Bahçe Alanları",
+                image: "cin-mazisi.jpg",
+                coordinates: [40.9239, 29.1664]
+            },
+            "tuylü-kartopu": {
+                id: "T018",
+                commonName: "Tüylü Kartopu",
+                scientificName: "Viburnum tinus",
+                wikiUrl: "https://tr.wikipedia.org/wiki/Viburnum",
+                age: "Yaklaşık 8-20 yıl",
+                height: "2-4 metre",
+                diameter: "5-15 cm",
+                location: "Bahçe ve park alanları",
+                ecology: "Yoğun dallı ve yeşil çalılıdır. Hoş bir kokusu vardır, rüzgara dayanıklıdır.",
+                history: "Süs bitkisi olarak bahçelerde kullanılır, beyaz çiçekleriyle bilinir.",
+                mapLocation: "Park Alanları",
+                image: "tuylü-kartopu.jpg",
+                coordinates: [40.9238, 29.1666]
+            }
+        };
+
+        let map;
+        let markers = [];
+        let isSpinning = false;
+        let currentTree = null;
+
+        function showNotification(message) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.style.display = 'block';
+            
+            setTimeout(() => {
+                notification.style.display = 'none';
+            }, 3000);
+        }
+
+        function setupQREasterEgg() {
+            const qrIcon = document.getElementById('qr-easter-egg');
+            const message = document.getElementById('easter-egg-message');
+            
+            qrIcon.addEventListener('click', function() {
+                if (!isSpinning) {
+                    isSpinning = true;
+                    qrIcon.classList.add('spinning');
+                    message.style.display = 'block';
+                    
+                    setTimeout(function() {
+                        qrIcon.classList.remove('spinning');
+                        message.style.display = 'none';
+                        isSpinning = false;
+                    }, 3000);
+                }
+            });
+        }
+
+        function setupShareButtons() {
+            const shareBtn = document.getElementById('share-btn');
+            const copyLinkBtn = document.getElementById('copy-link-btn');
+            
+            shareBtn.addEventListener('click', async function() {
+                if (navigator.share && currentTree) {
+                    try {
+                        await navigator.share({
+                            title: `${currentTree.commonName} - Marmara Ağaçları`,
+                            text: `${currentTree.commonName} (${currentTree.scientificName}) hakkında bilgi edinin!`,
+                            url: window.location.href
+                        });
+                        showNotification('Paylaşım başarılı!');
+                    } catch (err) {
+                        if (err.name !== 'AbortError') {
+                            copyToClipboard();
+                        }
+                    }
+                } else {
+                    copyToClipboard();
+                }
+            });
+            
+            copyLinkBtn.addEventListener('click', copyToClipboard);
+        }
+
+        function copyToClipboard() {
+            navigator.clipboard.writeText(window.location.href).then(() => {
+                showNotification('Link panoya kopyalandı!');
+            }).catch(() => {
+                showNotification('Link kopyalanamadı');
+            });
+        }
+
+        function initMap(center = [40.9247, 29.1667], zoom = 16) {
+            if (map) {
+                map.remove();
+            }
+            
+            map = L.map('tree-map').setView(center, zoom);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(map);
+            
+            addAllTreeMarkers();
+        }
+
+        function addAllTreeMarkers() {
+            markers.forEach(marker => map.removeLayer(marker));
+            markers = [];
+            
+            Object.entries(trees).forEach(([key, tree]) => {
+                const customIcon = L.divIcon({
+                    className: 'custom-marker',
+                    html: `<div style="
+                        background: linear-gradient(135deg, #7ed957 0%, #5fb843 100%);
+                        width: 40px;
+                        height: 40px;
+                        border-radius: 50% 50% 0 50%;
+                        transform: rotate(-45deg);
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        box-shadow: 0 4px 12px rgba(126, 217, 87, 0.4);
+                        border: 2px solid #0f3d2c;
+                    ">
+                        <i class="fas fa-tree" style="
+                            color: #0f3d2c;
+                            font-size: 18px;
+                            transform: rotate(45deg);
+                        "></i>
+                    </div>`,
+                    iconSize: [40, 40],
+                    iconAnchor: [20, 40]
+                });
+                
+                const marker = L.marker(tree.coordinates, { icon: customIcon })
+                    .addTo(map)
+                    .bindPopup(`
+                        <div style="text-align: center; padding: 10px;">
+                            <h3 style="margin: 0 0 8px; color: #7ed957; font-size: 1.3rem;">${tree.commonName}</h3>
+                            <p style="margin: 0 0 8px; font-style: italic; color: #a3ff6d;">${tree.scientificName}</p>
+                            <p style="margin: 0 0 12px; color: rgba(255,255,255,0.8); font-size: 0.9rem;">${tree.mapLocation}</p>
+                            <button class="popup-btn" onclick="displayTree('${key}')">
+                                Detayları Gör
+                            </button>
+                        </div>
+                    `);
+                
+                markers.push(marker);
+            });
+        }
+
+        function focusOnTree(coordinates) {
+            map.setView(coordinates, 18, {
+                animate: true,
+                duration: 1
+            });
+            
+            markers.forEach(marker => {
+                const markerLatLng = marker.getLatLng();
+                if (Math.abs(markerLatLng.lat - coordinates[0]) < 0.0001 && 
+                    Math.abs(markerLatLng.lng - coordinates[1]) < 0.0001) {
+                    marker.openPopup();
+                }
+            });
+        }
+
+        function displayTree(treeType) {
+            const tree = trees[treeType];
+            if (!tree) return;
+            
+            currentTree = tree;
+            
+            document.getElementById('current-tree-name').textContent = tree.commonName;
+            document.getElementById('current-tree-subtitle').textContent = tree.scientificName;
+            document.getElementById('tree-id-value').textContent = tree.id;
+            document.getElementById('current-tree-id').style.display = 'inline-block';
+            
+            document.getElementById('scientific-name').textContent = tree.scientificName;
+            document.getElementById('wiki-link').href = tree.wikiUrl;
+            document.getElementById('common-name').textContent = tree.commonName;
+            document.getElementById('age').textContent = tree.age;
+            document.getElementById('height').textContent = tree.height;
+            document.getElementById('diameter').textContent = tree.diameter;
+            document.getElementById('location').textContent = tree.location;
+            document.getElementById('ecology').textContent = tree.ecology;
+            document.getElementById('history').textContent = tree.history;
+            
+            const treeImage = document.getElementById('tree-image');
+            treeImage.src = tree.image;
+            treeImage.alt = tree.commonName;
+            
+            focusOnTree(tree.coordinates);
+            
+            const newUrl = window.location.origin + window.location.pathname + '?tree=' + treeType;
+            window.history.replaceState({ path: newUrl }, '', newUrl);
+            
+            document.getElementById('tree-info').classList.remove('fade-in');
+            void document.getElementById('tree-info').offsetWidth;
+            document.getElementById('tree-info').classList.add('fade-in');
+            
+            document.getElementById('tree-info').scrollIntoView({ 
+                behavior: 'smooth',
+                block: 'start'
+            });
+        }
+
+        function checkUrlForTree() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const treeParam = urlParams.get('tree');
+            
+            if (treeParam && trees[treeParam]) {
+                displayTree(treeParam);
+            } else {
+                displayTree('ihlamur');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            setupQREasterEgg();
+            setupShareButtons();
+            initMap();
+            checkUrlForTree();
+            
+            const treeButtons = document.querySelectorAll('.tree-btn');
+            treeButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    const treeType = this.getAttribute('data-tree');
+                    displayTree(treeType);
+                });
+            });
+        });
+    </script>
+</body>
+</html>
